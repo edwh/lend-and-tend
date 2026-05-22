@@ -1,7 +1,7 @@
-import { useLatUserStore } from '~/stores/latUser'
+import { useAuthStore } from '~/stores/auth'
 
 export const useLatAuth = () => {
-  const store = useLatUserStore()
+  const store = useAuthStore()
   const router = useRouter()
 
   const register = async (email: string, password: string) => {
@@ -32,7 +32,7 @@ export const useLatAuth = () => {
     travelRadius: number
   }) => {
     try {
-      await store.completeProfile(data)
+      await store.updateProfile(data)
       return true
     } catch (error) {
       console.error('Profile completion error:', error)
@@ -43,7 +43,7 @@ export const useLatAuth = () => {
   const logout = async () => {
     try {
       await store.logout()
-      await router.push('/lat/auth/login')
+      await router.push('/login')
       return true
     } catch (error) {
       console.error('Logout error:', error)
@@ -53,16 +53,16 @@ export const useLatAuth = () => {
 
   const requireAuth = () => {
     if (!store.isAuthenticated) {
-      router.push('/lat/auth/login')
+      router.push('/login')
     }
   }
 
   const requireCompleteProfile = () => {
     if (!store.isAuthenticated) {
-      router.push('/lat/auth/login')
+      router.push('/login')
     }
     if (!store.profileComplete) {
-      router.push('/lat/auth/register')
+      router.push('/register')
     }
   }
 
@@ -70,8 +70,8 @@ export const useLatAuth = () => {
     user: computed(() => store.user),
     isAuthenticated: computed(() => store.isAuthenticated),
     profileComplete: computed(() => store.profileComplete),
-    isLoading: computed(() => store.isLoading),
-    error: computed(() => store.error),
+    isLoading: computed(() => false),
+    error: computed(() => null),
     register,
     login,
     completeProfile,

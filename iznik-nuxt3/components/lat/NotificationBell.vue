@@ -7,7 +7,7 @@
       :title="`${unreadCount} unread notifications`"
       aria-label="Notifications"
     >
-      <i class="bi bi-bell"></i>
+      <VIcon :icon="['fas', 'bell']" />
       <!-- Badge for unread count -->
       <span v-if="unreadCount > 0" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
         {{ unreadCount }}
@@ -56,7 +56,7 @@
                 @click.stop="markAsRead(notification.id)"
                 title="Mark as read"
               >
-                <i class="bi bi-x-circle"></i>
+                <VIcon :icon="['fas', 'times-circle']" />
               </button>
             </div>
           </div>
@@ -77,10 +77,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useLatNotificationsStore } from '~/stores/latNotifications'
-import { useLatUserStore } from '~/stores/latUser'
+import { useAuthStore } from '~/stores/auth'
 
 const notificationsStore = useLatNotificationsStore()
-const userStore = useLatUserStore()
+const authStore = useAuthStore()
 const router = useRouter()
 
 const isOpen = ref(false)
@@ -94,7 +94,7 @@ const recentNotifications = computed(() => notifications.value.slice(0, 5))
 
 // Fetch notifications on mount
 onMounted(async () => {
-  if (userStore.isAuthenticated) {
+  if (authStore.isAuthenticated) {
     try {
       await notificationsStore.fetchNotifications()
     } catch (error) {
@@ -127,7 +127,7 @@ const handleNotificationClick = (notification: any) => {
 }
 
 const goToNotifications = () => {
-  router.push('/lat/notifications')
+  router.push('/notifications')
   isOpen.value = false
 }
 
