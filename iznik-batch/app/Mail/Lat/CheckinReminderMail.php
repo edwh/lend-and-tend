@@ -2,35 +2,79 @@
 
 namespace App\Mail\Lat;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Mail\Mailable;
-use Illuminate\Mail\Mailables\Content;
+use App\Mail\MjmlMailable;
+use App\Mail\Traits\LoggableEmail;
+use App\Mail\Traits\TrackableEmail;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Envelope;
-use Illuminate\Queue\SerializesModels;
 
-class CheckinReminderMail extends Mailable
+/**
+ * Milestone check-in for both parties of a garden-sharing agreement
+ * (14d / 30d / 90d / 180d after it was made). One tap records how it's going.
+ */
+class CheckinReminderMail extends MjmlMailable
 {
-    use Queueable, SerializesModels;
+    use LoggableEmail, TrackableEmail;
 
     public function __construct(
-        public readonly string $recipientName,
-        public readonly string $otherName,
-        public readonly int $agreementId,
-        public readonly string $intervalLabel,
-        public readonly string $userSite,
-    ) {}
+        public string $recipientEmail,
+        public string $recipientName,
+        public ?int $userId,
+        public string $otherName,
+        public int $agreementId,
+        public string $intervalLabel,
+    ) {
+        parent::__construct();
+
+        if (config('freegle.email_tracking_enabled', true)) {
+            $this->initTracking(
+                'LatCheckinReminder',
+                $this->recipientEmail,
+                $this->userId,
+                null,
+                $this->getSubject(),
+            );
+        }
+    }
+
+    protected function getRecipientUserId(): ?int
+    {
+        return $this->userId;
+    }
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "How's your Lend & Tend arrangement going? ({$this->intervalLabel} check-in)",
+            from: new Address(config('freegle.mail.noreply_addr'), config('freegle.branding.name')),
+            subject: $this->getSubject(),
         );
     }
 
-    public function content(): Content
+    protected function getSubject(): string
     {
-        return new Content(
-            markdown: 'emails.lat.checkin-reminder',
-        );
+        return "How's it growing? Your {$this->intervalLabel} " . config('freegle.branding.name') . ' check-in';
+    }
+
+    public function build(): static
+    {
+        $site = rtrim(config('freegle.sites.user'), '/');
+        $base = $site . '/checkin/' . $this->agreementId;
+
+        return $this->mjmlView(
+            'emails.mjml.lat.checkin-reminder',
+            array_merge([
+                'email' => $this->recipientEmail,
+                'firstName' => LatNames::first($this->recipientName),
+                'otherName' => $this->otherName,
+                'intervalLabel' => $this->intervalLabel,
+                'growingUrl' => $this->trackedUrl($base . '?status=growing', 'checkin_growing', 'cta'),
+                'okUrl' => $this->trackedUrl($base . '?status=ok', 'checkin_ok', 'cta'),
+                'notWorkingUrl' => $this->trackedUrl($base . '?status=not_working', 'checkin_not_working', 'cta'),
+                'settingsUrl' => $this->trackedUrl($site . '/settings', 'footer_settings', 'settings'),
+                'unsubscribeUrl' => $site . '/settings',
+            ], $this->getTrackingData()),
+            'emails.text.lat.checkin-reminder',
+        )->to($this->recipientEmail)
+            ->applyLogging('LatCheckinReminder');
     }
 }
